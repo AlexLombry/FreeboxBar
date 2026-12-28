@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="Icône de FreeboxBar">
+
 # FreeboxBar
 
 App de barre de menus macOS (SwiftUI, macOS 14+) qui affiche les statistiques d'une Freebox (testée sur Freebox Ultra, API v16).

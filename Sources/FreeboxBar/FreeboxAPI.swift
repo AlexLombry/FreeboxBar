@@ -19,16 +19,16 @@ enum FbxError: LocalizedError {
     }
 }
 
-/// Client de l'API Freebox OS (https://dev.freebox.fr/sdk/os/).
+/// Client for the Freebox OS API (https://dev.freebox.fr/sdk/os/).
 actor FreeboxAPI {
     /// Identifies the pairing on the box, not the bundle: changing it would force every user to pair again.
     static let appId = "com.freeboxbar.app"
     static let appName = "FreeboxBar"
     static let appVersion = "1.0"
-    /// Adresse locale de la Freebox, interceptée par la box sur le réseau local.
+    /// Local address of the Freebox, intercepted by the box on the local network.
     static let host = "http://mafreebox.freebox.fr"
-    /// Adresse vers laquelle pointe `host`, utilisée si le nom n'est plus résolu
-    /// (DNS externe injoignable pendant une coupure). Déclarée aussi dans Info.plist (ATS).
+    /// Address `host` points to, used when the name no longer resolves
+    /// (external DNS unreachable during an outage). Also declared in Info.plist (ATS).
     private static let fallbackHost = "http://212.27.38.253"
 
     private let session: URLSession
@@ -53,7 +53,7 @@ actor FreeboxAPI {
         sessionToken = nil
     }
 
-    // MARK: Découverte
+    // MARK: Discovery
 
     func discover() async throws -> ApiVersion {
         let data = try await send(path: "/api_version")
@@ -62,7 +62,7 @@ actor FreeboxAPI {
         return info
     }
 
-    // MARK: Appairage
+    // MARK: Pairing
 
     func authorize(deviceName: String) async throws -> AuthorizeResult {
         let body: [String: String] = [
@@ -97,7 +97,7 @@ actor FreeboxAPI {
         }
     }
 
-    /// Appel authentifié : ouvre la session si besoin et la renouvelle une fois si elle a expiré.
+    /// Authenticated call: opens the session if needed and renews it once if it has expired.
     private func authed<T: Decodable>(_ path: String) async throws -> T {
         if sessionToken == nil { try await openSession() }
         do {
@@ -108,7 +108,7 @@ actor FreeboxAPI {
         }
     }
 
-    // MARK: Statistiques
+    // MARK: Statistics
 
     func connection() async throws -> ConnectionStatus { try await authed("connection/") }
     func system() async throws -> SystemInfo { try await authed("system/") }
@@ -120,8 +120,8 @@ actor FreeboxAPI {
 
     // MARK: HTTP
 
-    /// Envoie la requête ; en cas d'échec réseau, bascule entre le nom et l'adresse IP de la box.
-    /// Seuls les GET sont rejoués aussitôt, les autres profitent de la bascule à l'appel suivant.
+    /// Sends the request; on a network failure, switches between the name and the IP address of the box.
+    /// Only GETs are retried right away, other calls benefit from the switch next time.
     private func send(path: String, method: String = "GET", body: Data? = nil, token: String? = nil) async throws -> Data {
         func attempt() async throws -> Data {
             let host = currentHost

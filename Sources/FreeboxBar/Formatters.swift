@@ -5,7 +5,7 @@ enum Fmt {
         v.formatted(.number.precision(.fractionLength(digits)))
     }
 
-    /// Débit en bits/s, lisible : « 12,3 Mb/s ».
+    /// Readable rate from bits/s: "12,3 Mb/s".
     static func bits(_ bps: Double) -> String {
         switch bps {
         case ..<1_000: "\(number(bps, digits: 0)) b/s"
@@ -15,7 +15,7 @@ enum Fmt {
         }
     }
 
-    /// Version courte pour la barre de menus : « 12,3M ».
+    /// Short version for the menu bar: "12M".
     static func compactBits(_ bps: Double) -> String {
         switch bps {
         case ..<1_000: "\(number(bps, digits: 0))"

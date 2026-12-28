@@ -14,13 +14,14 @@ Projet indépendant et gratuit, sans lien avec Free ni Iliad.
 - Fibre : état du lien et puissances optiques (si l'API les donne)
 - Liste des appareils connectés (Wi-Fi / Ethernet)
 - Notifications macOS quand la Freebox perd puis retrouve son accès à Internet
+- Notification quand la box elle-même ne répond plus depuis une minute, puis à son retour
 - Journal des coupures (date, durée), exportable en CSV
 - Réglages : fréquence de rafraîchissement, affichage, lancement au démarrage
 
 ## Journal des coupures : limites
 - Une coupure n'est vue que si l'app tourne, sur un Mac allumé et connecté à la Freebox.
 - Les coupures de moins de 5 secondes sont ignorées.
-- Une box éteinte ou injoignable n'est pas comptée comme une coupure Internet.
+- Une box éteinte ou injoignable déclenche une notification, mais n'est pas comptée comme une coupure Internet.
 - Si la fin n'a pas été observée (veille, redémarrage de la box), la durée affichée est un minimum.
 - Le journal reste sur le Mac : `~/Library/Application Support/FreeboxBar/outages.json`.
 

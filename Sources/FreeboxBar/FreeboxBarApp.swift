@@ -7,20 +7,20 @@ struct FreeboxBarApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        // Aucune fenêtre : tout passe par l'élément de barre de menus géré par AppDelegate.
+        // No window: everything goes through the menu bar item managed by AppDelegate.
         Settings { EmptyView() }
     }
 }
 
-/// Élément de barre de menus + popover AppKit.
-/// Contrairement à MenuBarExtra, le popover suit la taille du contenu SwiftUI
-/// quand elle augmente comme quand elle diminue.
+/// Menu bar item with an AppKit popover.
+/// Unlike MenuBarExtra, the popover follows the size of the SwiftUI content
+/// both when it grows and when it shrinks.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let store = FreeboxStore()
     private var statusItem: NSStatusItem!
     private let popover = NSPopover()
-    /// Le popover « transient » se ferme dès le clic sur l'icône : on évite de le rouvrir aussitôt.
+    /// Clicking the icon already closes the transient popover: avoids reopening it right away.
     private var lastClose = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -55,9 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         lastClose = Date()
     }
 
-    // MARK: Libellé de la barre de menus
+    // MARK: Menu bar label
 
-    /// Met à jour le bouton puis se réabonne à chaque changement des propriétés lues.
+    /// Updates the button, then subscribes again whenever a property it read changes.
     private func observeLabel() {
         withObservationTracking {
             updateLabel()

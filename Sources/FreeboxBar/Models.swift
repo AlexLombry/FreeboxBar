@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Enveloppe de réponse Freebox OS
+// MARK: - Freebox OS response envelope
 
 struct FbxResponse<T: Decodable>: Decodable {
     let success: Bool
@@ -20,20 +20,20 @@ struct FbxResponse<T: Decodable>: Decodable {
     }
 }
 
-/// Décode un élément sans faire échouer tout le tableau si un élément est mal formé.
+/// Decodes an element without failing the whole array when one is malformed.
 struct Lossy<T: Decodable>: Decodable {
     let value: T?
     init(from decoder: Decoder) throws { value = try? T(from: decoder) }
 }
 
 extension KeyedDecodingContainer {
-    /// Décodage tolérant : renvoie nil si la clé manque ou si le type ne correspond pas.
+    /// Lenient decoding: returns nil when the key is missing or has another type.
     func lenient<T: Decodable>(_ type: T.Type, _ key: Key) -> T? {
         try? decodeIfPresent(type, forKey: key)
     }
 }
 
-// MARK: - Découverte / authentification
+// MARK: - Discovery and authentication
 
 struct ApiVersion: Decodable, Sendable {
     let apiBaseUrl: String
@@ -62,7 +62,7 @@ struct SessionResult: Decodable, Sendable {
     let sessionToken: String
 }
 
-// MARK: - Connexion
+// MARK: - Connection
 
 struct ConnectionStatus: Decodable, Sendable {
     let state: String?
@@ -70,13 +70,13 @@ struct ConnectionStatus: Decodable, Sendable {
     let media: String?
     let ipv4: String?
     let ipv6: String?
-    /// Débits instantanés en octets/s.
+    /// Current rates in bytes/s.
     let rateDown: Double
     let rateUp: Double
-    /// Bande passante maximale en bits/s.
+    /// Maximum bandwidth in bits/s.
     let bandwidthDown: Double
     let bandwidthUp: Double
-    /// Volumes cumulés depuis le démarrage, en octets.
+    /// Total volumes since startup, in bytes.
     let bytesDown: Int64
     let bytesUp: Int64
 
@@ -104,7 +104,7 @@ struct ConnectionStatus: Decodable, Sendable {
     }
 }
 
-// MARK: - Système
+// MARK: - System
 
 struct Sensor: Decodable, Sendable, Identifiable {
     let id: String
@@ -152,7 +152,7 @@ struct SystemInfo: Decodable, Sendable {
 
         var sensors = (c.lenient([Lossy<Sensor>].self, .sensors) ?? []).compactMap(\.value)
         var fans = (c.lenient([Lossy<Sensor>].self, .fans) ?? []).compactMap(\.value)
-        // Anciennes versions de l'API : champs à plat.
+        // Older API versions: flat fields.
         if sensors.isEmpty {
             let legacy: [(CodingKeys, String)] = [(.tempCpum, "CPU M"), (.tempCpub, "CPU B"), (.tempSw, "Switch")]
             sensors = legacy.compactMap { key, name in
@@ -162,17 +162,18 @@ struct SystemInfo: Decodable, Sendable {
         if fans.isEmpty, let rpm = c.lenient(Double.self, .fanRpm) {
             fans = [Sensor(id: "fan", name: "Ventilateur", value: rpm)]
         }
-        self.sensors = sensors
-        self.fans = fans
+        // The box returns them in no particular order.
+        self.sensors = sensors.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        self.fans = fans.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
 
-// MARK: - Fibre (module SFP)
+// MARK: - Fibre (SFP module)
 
 struct FtthStatus: Decodable, Sendable {
     let sfpPresent: Bool?
     let link: Bool?
-    /// Puissances optiques en centièmes de dBm.
+    /// Optical powers in hundredths of dBm.
     let sfpPwrRx: Double?
     let sfpPwrTx: Double?
     let sfpModel: String?
@@ -192,7 +193,7 @@ struct FtthStatus: Decodable, Sendable {
     var txDbm: Double? { sfpPwrTx.map { $0 / 100 } }
 }
 
-// MARK: - Appareils du réseau local
+// MARK: - Local network devices
 
 struct LanHost: Decodable, Sendable, Identifiable {
     let id: String
@@ -249,15 +250,15 @@ struct LanHost: Decodable, Sendable, Identifiable {
         name = Self.bestName(primary: primary, manual: manual, names: names) ?? vendorName ?? id
     }
 
-    /// Le nom par défaut de la box est souvent un identifiant brut (« 00178821b449 ») :
-    /// on préfère alors un nom annoncé en UPnP / mDNS.
+    /// The default name given by the box is often a raw identifier ("00178821b449"):
+    /// prefer a name announced over UPnP / mDNS.
     private static func bestName(primary: String, manual: Bool, names: [HostName]) -> String? {
         if manual || (!primary.isEmpty && !looksLikeIdentifier(primary)) { return primary }
         let priority = ["upnp", "mdns_srv", "mdns", "netbios", "dhcp"]
         let candidates = names
             .compactMap { n -> (Int, String)? in
                 guard let raw = n.name else { return nil }
-                // « Hue Bridge (192.168.1.136) » → « Hue Bridge »
+                // "Hue Bridge (192.168.1.136)" → "Hue Bridge"
                 let cleaned = raw.replacingOccurrences(
                     of: #"\s*\(\d{1,3}(\.\d{1,3}){3}\)$"#, with: "", options: .regularExpression)
                 guard !cleaned.isEmpty, !looksLikeIdentifier(cleaned) else { return nil }
@@ -267,14 +268,14 @@ struct LanHost: Decodable, Sendable, Identifiable {
         return candidates.first?.1 ?? (primary.isEmpty ? nil : primary)
     }
 
-    /// Adresse MAC ou chaîne hexadécimale sans signification.
+    /// MAC address or meaningless hexadecimal string.
     private static func looksLikeIdentifier(_ s: String) -> Bool {
         let hex = s.replacingOccurrences(of: "[:\\-]", with: "", options: .regularExpression)
         return hex.count >= 10 && hex.allSatisfy(\.isHexDigit)
     }
 }
 
-// MARK: - Historique pour le graphique
+// MARK: - Chart history
 
 struct RateSample: Identifiable, Sendable {
     let id = UUID()

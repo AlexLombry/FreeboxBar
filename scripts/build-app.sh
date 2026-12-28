@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile FreeboxBar et l'assemble en bundle .app dans build/.
+# Builds FreeboxBar and assembles it as an .app bundle in build/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

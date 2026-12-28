@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 @testable import FreeboxBar
 
@@ -40,6 +41,43 @@ struct OutageDetectorTests {
 
     @Test func ignoresMissingState() {
         #expect(alerts([(0, "up"), (2, nil), (4, "down"), (9, "down")]) == [9])
+    }
+}
+
+struct BoxDetectorTests {
+    private let start = Date(timeIntervalSinceReferenceDate: 0)
+    private let home: Set<NWEndpoint> = [.hostPort(host: "192.168.1.254", port: 0)]
+    private let elsewhere: Set<NWEndpoint> = [.hostPort(host: "172.20.10.1", port: 0)]
+
+    /// Reads the box as up at 0 s, then as unreachable every 10 s on the given network.
+    private func events(gateways: Set<NWEndpoint>, seconds: ClosedRange<Int>) -> [OutageDetector.Event] {
+        var detector = BoxDetector()
+        _ = detector.read(reachable: true, gateways: home, at: start)
+        var events = stride(from: seconds.lowerBound, through: seconds.upperBound, by: 10).compactMap {
+            detector.read(reachable: false, gateways: gateways, at: start + Double($0))
+        }
+        if let last = detector.read(reachable: true, gateways: home, at: start + Double(seconds.upperBound + 10)) {
+            events.append(last)
+        }
+        return events
+    }
+
+    @Test func reportsSilentBoxAfterOneMinuteThenItsReturn() {
+        #expect(events(gateways: home, seconds: 10...70) == [.lost(since: start + 10), .restored])
+        #expect(events(gateways: home, seconds: 10...60).isEmpty)
+    }
+
+    /// The Wi-Fi of the box goes down with it.
+    @Test func reportsSilentBoxWithoutNetwork() {
+        #expect(events(gateways: [], seconds: 10...70) == [.lost(since: start + 10), .restored])
+    }
+
+    @Test func ignoresAnotherNetwork() {
+        #expect(events(gateways: elsewhere, seconds: 10...300).isEmpty)
+    }
+
+    @Test func ignoresWakeUpFromSleep() {
+        #expect(events(gateways: [], seconds: 3600...3900).isEmpty)
     }
 }
 
@@ -101,6 +139,13 @@ struct ModelTests {
         let s = try decode(SystemInfo.self, #"{"temp_cpum":55,"fan_rpm":2100}"#)
         #expect(s.sensors.map(\.value) == [55])
         #expect(s.fans.map(\.value) == [2100])
+    }
+
+    @Test func sensorsAreSortedByName() throws {
+        let s = try decode(SystemInfo.self, """
+            {"sensors":[{"id":"a","name":"CPU 10"},{"id":"b","name":"CPU 3"},{"id":"c","name":"CPU 0"}]}
+            """)
+        #expect(s.sensors.map(\.name) == ["CPU 0", "CPU 3", "CPU 10"])
     }
 
     @Test func malformedHostDoesNotDropTheOthers() throws {

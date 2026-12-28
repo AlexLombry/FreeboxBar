@@ -10,7 +10,7 @@ struct KeychainError: LocalizedError {
     }
 }
 
-/// Stockage du jeton d'application Freebox dans le trousseau macOS.
+/// Stores the Freebox app token in the macOS keychain.
 struct Keychain {
     /// Overridden by tests so they never touch the real token.
     var service = "FreeboxBar"

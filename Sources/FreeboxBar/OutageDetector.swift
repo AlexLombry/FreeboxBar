@@ -1,6 +1,7 @@
 import Foundation
+import Network
 
-/// Tracks when the Freebox loses and recovers its internet access.
+/// Turns up/down readings into lost/restored events. The defaults suit the internet access of the Freebox.
 struct OutageDetector {
     enum Event: Equatable {
         case lost(since: Date)
@@ -10,9 +11,14 @@ struct OutageDetector {
     }
 
     /// Minimum duration before an outage is reported: ignores micro-cuts.
-    static let minimumOutage: TimeInterval = 5
+    let minimumOutage: TimeInterval
     /// Past this delay without a reading (box rebooting, Mac asleep), the previous state is outdated.
-    static let maximumGap: TimeInterval = 30
+    let maximumGap: TimeInterval
+
+    init(minimumOutage: TimeInterval = 5, maximumGap: TimeInterval = 30) {
+        self.minimumOutage = minimumOutage
+        self.maximumGap = maximumGap
+    }
 
     private var lastReading: Date?
     /// The connection has been seen up, so a later "down" is a real transition.
@@ -24,8 +30,8 @@ struct OutageDetector {
     /// A missing state is ignored, and so is an outage already running at the first reading.
     mutating func read(state: String?, at now: Date = Date()) -> Event? {
         guard let state else { return nil }
-        if let lastReading, now.timeIntervalSince(lastReading) > Self.maximumGap {
-            self = OutageDetector()
+        if let lastReading, now.timeIntervalSince(lastReading) > maximumGap {
+            self = OutageDetector(minimumOutage: minimumOutage, maximumGap: maximumGap)
         }
         lastReading = now
 
@@ -40,8 +46,27 @@ struct OutageDetector {
         if reported { return .ongoing }
         let start = downSince ?? now
         downSince = start
-        guard now.timeIntervalSince(start) >= Self.minimumOutage else { return nil }
+        guard now.timeIntervalSince(start) >= minimumOutage else { return nil }
         reported = true
         return .lost(since: start)
+    }
+}
+
+/// Tracks when the Freebox itself stops answering, while the Mac has not moved to another network.
+struct BoxDetector {
+    /// Failed requests take up to 16 s each, so readings are further apart than for an outage.
+    private var detector = OutageDetector(minimumOutage: 60, maximumGap: 60)
+    /// Gateways of the network on which the box last answered.
+    private var homeGateways: Set<NWEndpoint> = []
+
+    /// An empty `gateways` counts as a silent box: its Wi-Fi goes down with it.
+    mutating func read(reachable: Bool, gateways: Set<NWEndpoint>, at now: Date = Date()) -> OutageDetector.Event? {
+        if reachable {
+            homeGateways = gateways
+        } else if !gateways.isEmpty, gateways.isDisjoint(with: homeGateways) {
+            self = BoxDetector()
+            return nil
+        }
+        return detector.read(state: reachable ? "up" : "down", at: now)
     }
 }

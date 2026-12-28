@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Recompile FreeboxBar, remplace la version dans /Applications et la relance.
+# Rebuilds FreeboxBar, replaces the version in /Applications and relaunches it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

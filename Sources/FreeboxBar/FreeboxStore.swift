@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Observation
 import ServiceManagement
 
@@ -38,7 +39,7 @@ final class FreeboxStore {
     /// The last refresh failed: displayed data dates back to `lastUpdate`.
     private(set) var isStale = false
     private(set) var isPaired = false
-    /// Erreur transitoire alors qu'on a déjà des données affichées.
+    /// Transient error while data is already displayed.
     private(set) var warning: String?
     /// Kept apart from `warning`, which every successful refresh clears.
     private(set) var launchAtLoginError: String?
@@ -75,6 +76,9 @@ final class FreeboxStore {
     private var pairingTask: Task<Void, Never>?
     private var lastSlowRefresh = Date.distantPast
     private var outageDetector = OutageDetector()
+    private var boxDetector = BoxDetector()
+    /// IPv4 gateways of the Mac's current network, empty without a network.
+    private var gateways: Set<NWEndpoint> = []
 
     init(api: FreeboxAPI = FreeboxAPI(), keychain: Keychain = Keychain(), outageLog: OutageLog = OutageLog()) {
         self.api = api
@@ -83,6 +87,14 @@ final class FreeboxStore {
         let interval = UserDefaults.standard.double(forKey: "refreshInterval")
         refreshInterval = interval > 0 ? interval : 2
         labelMode = LabelMode(rawValue: UserDefaults.standard.string(forKey: "labelMode") ?? "") ?? .rates
+
+        Task { [weak self] in
+            for await path in NWPathMonitor() {
+                self?.gateways = Set(path.gateways.filter {
+                    if case .hostPort(host: .ipv4, port: _) = $0 { true } else { false }
+                })
+            }
+        }
 
         do {
             if let token = try keychain.read() {
@@ -100,7 +112,7 @@ final class FreeboxStore {
         hosts.filter(\.active).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    // MARK: Rafraîchissement
+    // MARK: Refresh
 
     func restartPolling() {
         pollTask?.cancel()
@@ -127,6 +139,7 @@ final class FreeboxStore {
             // A cancelled refresh must not touch the state: the pairing may have been forgotten meanwhile.
             try Task.checkCancellation()
             connection = c
+            trackBox(reachable: true)
             trackOutage(state: c.state)
             appendSample(c)
 
@@ -150,6 +163,8 @@ final class FreeboxStore {
             // Rediscover next time: the Mac may have moved to another network.
             apiInfo = nil
             isOutageOngoing = false
+            // Any other error means that something answered.
+            if error is URLError { trackBox(reachable: false) }
             if case FbxError.invalidAppToken = error {
                 // Never delete the token here: it is still valid if this is not the paired box.
                 clearData()
@@ -160,6 +175,14 @@ final class FreeboxStore {
                 isStale = true
                 warning = error.localizedDescription
             }
+        }
+    }
+
+    private func trackBox(reachable: Bool) {
+        switch boxDetector.read(reachable: reachable, gateways: gateways) {
+        case .lost: Notifier.shared.boxUnreachable()
+        case .restored: Notifier.shared.boxReachable()
+        case .ongoing, nil: break
         }
     }
 
@@ -186,7 +209,7 @@ final class FreeboxStore {
         history.removeAll { now.timeIntervalSince($0.date) > Self.historyDuration }
     }
 
-    // MARK: Appairage
+    // MARK: Pairing
 
     func startPairing() {
         pairingTask?.cancel()
@@ -248,6 +271,7 @@ final class FreeboxStore {
         lastUpdate = nil
         lastSlowRefresh = .distantPast
         outageDetector = OutageDetector()
+        boxDetector = BoxDetector()
         isOutageOngoing = false
         warning = nil
         isStale = false

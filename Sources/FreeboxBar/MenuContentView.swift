@@ -109,15 +109,15 @@ struct MenuContentView: View {
     }
 }
 
-// MARK: - Défilement borné
+// MARK: - Bounded scrolling
 
-/// Prend la hauteur de son contenu, sans dépasser l'espace disponible à l'écran ;
-/// au-delà, le contenu défile (l'en-tête et le pied de page restent visibles).
+/// Takes the height of its content, up to the space available on screen;
+/// beyond that the content scrolls (the header and footer stay visible).
 private struct BoundedScrollView<Content: View>: View {
     @ViewBuilder let content: Content
     @State private var contentHeight: CGFloat = 0
 
-    /// Écran moins la barre de menus, l'en-tête, le pied de page et une marge.
+    /// Screen minus the menu bar, the header, the footer and a margin.
     private var maxHeight: CGFloat {
         let screen = NSScreen.main?.visibleFrame.height ?? 800
         return max(screen - 160, 240)
@@ -127,7 +127,7 @@ private struct BoundedScrollView<Content: View>: View {
         let scrolls = contentHeight > maxHeight
         ScrollView(.vertical) {
             content
-                .padding(.trailing, scrolls ? 12 : 0) // place pour la barre de défilement
+                .padding(.trailing, scrolls ? 12 : 0) // room for the scroll bar
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -135,7 +135,7 @@ private struct BoundedScrollView<Content: View>: View {
     }
 }
 
-// MARK: - Statistiques
+// MARK: - Statistics
 
 private struct StatsView: View {
     let store: FreeboxStore
@@ -232,6 +232,12 @@ private struct RateTile: View {
 private struct RateChart: View {
     let samples: [RateSample]
 
+    /// Labels start at their grid line: too close to the right edge, they would be truncated.
+    private func hasRoomForLabel(at date: Date) -> Bool {
+        guard let first = samples.first?.date, let last = samples.last?.date else { return false }
+        return last.timeIntervalSince(date) > last.timeIntervalSince(first) * 0.15
+    }
+
     var body: some View {
         Chart {
             ForEach(samples) { s in
@@ -244,9 +250,11 @@ private struct RateChart: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .stride(by: .minute)) { _ in
+            AxisMarks(values: .stride(by: .minute)) { value in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.hour().minute())
+                if let date = value.as(Date.self), hasRoomForLabel(at: date) {
+                    AxisValueLabel(format: .dateTime.hour().minute())
+                }
             }
         }
         .chartYAxis {
@@ -421,7 +429,7 @@ private struct InfoRow: View {
     }
 }
 
-// MARK: - Appairage et erreurs
+// MARK: - Pairing and errors
 
 private struct PairingView: View {
     let message: String?

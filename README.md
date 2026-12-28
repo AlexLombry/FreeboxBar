@@ -4,6 +4,8 @@ App de barre de menus macOS (SwiftUI, macOS 14+) qui affiche les statistiques d'
 
 Projet indépendant et gratuit, sans lien avec Free ni Iliad.
 
+<img src="docs/screenshot.png" width="350" alt="Fenêtre de FreeboxBar : débits, graphique, système, fibre, appareils connectés et coupures Internet">
+
 ## Fonctions
 - Débits ↓/↑ en temps réel dans la barre de menus (ou icône seule)
 - Débits en cours vs bande passante max, graphique des 5 dernières minutes

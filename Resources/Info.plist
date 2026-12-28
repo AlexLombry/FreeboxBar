@@ -8,6 +8,8 @@
 	<string>FreeboxBar</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.alexlombry.freeboxbar</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleExecutable</key>
 	<string>FreeboxBar</string>
 	<key>CFBundlePackageType</key>
